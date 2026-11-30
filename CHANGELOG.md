@@ -9,6 +9,8 @@ and this project uses calendar versioning (`YYYY.M.D`) from 2026.7.6 on. Earlier
 
 ## [Unreleased]
 
+## [2026.11.30] - 2026-11-30
+
 ### Fixed
 
 - With rows set in a sections view's Layout tab (`grid_options.rows`), a gauge taller than those rows ran over the card below (at 2 rows, the default gauge and its name drew about 35px into the next card). The gauge is now scaled down to fit the height as well as the width, after leaving room for the name line below it. It is never scaled up: a taller slot leaves space below the gauge. Without set rows the card is as tall as its gauge, as before.
