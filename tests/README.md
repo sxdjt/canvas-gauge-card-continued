@@ -20,7 +20,7 @@ npm run coverage
 
 Prints function and branch coverage of `src/` (`scripts/coverage-summary.mjs` reads the lcov report; Node's include filter runs before source maps, so it cannot pick `src/` out of the bundle) and lists every uncovered function and branch line. Line percentages are indicative only: through TypeScript, babel and rollup, comments and imports map as uncovered lines.
 
-Every function and branch in `src/` is covered (card 22 functions / 160 branches, editor 26 / 109, localize 6 branches). Keep it at 100%: a change that adds a function or branch should add the test that covers it.
+Every function and branch in `src/` is covered (card 25 functions / 178 branches, editor 26 / 109, localize 6 branches). Keep it at 100%: a change that adds a function or branch should add the test that covers it.
 
 ## Known issues
 

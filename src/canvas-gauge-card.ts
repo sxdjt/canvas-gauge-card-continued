@@ -106,6 +106,10 @@ function defaultMajorTicks(min: number, max: number): number[] | undefined {
   return Array.from({ length: 6 }, (_, i) => Number((min + ((max - min) * i) / 5).toFixed(2)));
 }
 
+// Smallest zoom fitting a gauge into a slot with set rows: a slot with no room for the
+// gauge (shorter than its name line) still shows a small gauge rather than none at all
+const MIN_FIT_SCALE = 0.1;
+
 @customElement("canvas-gauge-card")
 export class CanvasGaugeCard extends LitElement {
   public static getConfigElement(): HTMLElement {
@@ -151,10 +155,28 @@ export class CanvasGaugeCard extends LitElement {
   @state() private _scale = 1;
   private _resizeObserver?: ResizeObserver;
 
+  // Rows the user set in a sections view's Layout tab (grid_options.rows), or undefined.
+  // getGridOptions() asks for "auto", so a number here can only have come from the user
+  private _sectionRows?: number;
+  private _layout?: string;
+
+  // Set by Home Assistant: "grid" in a sections view. Not reactive on purpose:
+  // shouldUpdate() only lets config, entity and _scale changes through, so it refits here
+  public get layout(): string | undefined {
+    return this._layout;
+  }
+
+  public set layout(value: string | undefined) {
+    this._layout = value;
+    if (this.isConnected) {
+      this._fit();
+    }
+  }
+
   public connectedCallback(): void {
     super.connectedCallback();
     if (typeof ResizeObserver !== "undefined") {
-      this._resizeObserver = new ResizeObserver(() => this._fitWidth());
+      this._resizeObserver = new ResizeObserver(() => this._fit());
       this._resizeObserver.observe(this);
     }
   }
@@ -165,10 +187,31 @@ export class CanvasGaugeCard extends LitElement {
     this._resizeObserver = undefined;
   }
 
-  private _fitWidth(): void {
-    const available = this.clientWidth;
-    const wanted = Number(this._gaugeWidth);
-    const scale = available > 0 && wanted > available ? available / wanted : 1;
+  // The slot has a fixed height only when the user set rows in a sections view; in
+  // masonry HA ignores grid_options
+  private _fitsHeight(): boolean {
+    return this._layout === "grid" && this._sectionRows !== undefined;
+  }
+
+  // Zoom the gauge down (never up: the canvas would blur) to fit the card's width and, when
+  // the slot has a fixed height, its height (guide D7 rows sweep, 2026-11-30: at 2 rows the
+  // gauge and name ran about 35px over the card below). Only with a fixed height: otherwise
+  // the card is as tall as the zoomed gauge, so fitting to it would hold the zoom where it
+  // is and the gauge could never grow back when the card widens. The name line below the
+  // gauge is not zoomed, so its height comes off the room first
+  private _fit(): void {
+    const width = this.clientWidth;
+    const wantedWidth = Number(this._gaugeWidth);
+    let scale = width > 0 && wantedWidth > width ? width / wantedWidth : 1;
+    if (this._fitsHeight()) {
+      const height = this.clientHeight;
+      const wantedHeight = Number(this._gaugeHeight) + Number(this._config?.shadow_bottom ?? 0);
+      const name = this.shadowRoot?.querySelector(".name");
+      const nameHeight = name ? name.getBoundingClientRect().height : 0;
+      if (height > 0 && wantedHeight > 0) {
+        scale = Math.min(scale, Math.max(MIN_FIT_SCALE, (height - nameHeight) / wantedHeight));
+      }
+    }
     if (Math.abs(scale - this._scale) > 0.001) {
       this._scale = scale;
     }
@@ -204,9 +247,12 @@ export class CanvasGaugeCard extends LitElement {
       ? config.font_size
       : `calc(${config.gauge["height"]}px/22)`;
 
-    // A new width (e.g. edited in the editor) refits now; the slot itself did not resize
+    const rows = (config as any).grid_options?.rows ?? (config as any).layout_options?.grid_rows;
+    this._sectionRows = Number.isFinite(rows) && rows > 0 ? rows : undefined;
+
+    // A new size (e.g. edited in the editor) refits now; the slot itself did not resize
     if (this.isConnected) {
-      this._fitWidth();
+      this._fit();
     }
   }
 
@@ -486,7 +532,8 @@ export class CanvasGaugeCard extends LitElement {
 
   // Sections view (grid layout) sizing - 12-column grid system. The gauge is a fixed number
   // of pixels tall, so the card takes the height of its content: a fixed 3 rows (about 184px)
-  // let the default 220px gauge spill over the card below
+  // let the default 220px gauge spill over the card below. Rows the user sets in the Layout
+  // tab still override "auto"; the gauge then zooms to fit their height (_fit)
   getGridOptions() {
     return {
       rows: "auto",

@@ -78,7 +78,7 @@ Card options sit at the top level of the card's YAML:
 | `card_height`      | `gauge.height`           | height of the card in pixels. Set it smaller than the gauge height for a half gauge; leave it out for a full circle gauge          |
 | `card_left`        | `0`                      | YAML only: moves the gauge right inside the card (a CSS length)                                                                     |
 | `card_top`         | `0`                      | YAML only: moves the gauge down inside the card (a CSS length, e.g. `-20px`)                                                        |
-| `card_width`       | `gauge.width`            | width of the card in pixels. When the dashboard gives the card less room than this, the gauge is scaled down to fit                 |
+| `card_width`       | `gauge.width`            | width of the card in pixels. When the dashboard gives the card less room than this, the gauge is scaled down to fit. In a sections view with rows set in the card's Layout tab, it is also scaled down to fit that height (never up) |
 | `dropshadow`       | `false`                  | `true` to show a drop shadow around the card                                                                                        |
 | `font_size`        | see description          | size of the name. Default: the gauge height / 22 on the shadow bar, the theme's text size below the gauge                           |
 | `name`             | none                     | name shown over the shadow bar, or on its own line below the gauge when there is no shadow bar. Leave it out to show no name        |

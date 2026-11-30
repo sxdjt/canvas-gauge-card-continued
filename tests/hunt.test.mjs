@@ -130,3 +130,108 @@ test("C5: the name line below the gauge never runs wider than the card", async (
   assert.match(nameRule, /max-width: 100%;/);
   card.remove();
 });
+
+/* --- D7 rows sweep 2026-11-30: rows set in the Layout tab --- */
+
+const setHeight = (card, px) => Object.defineProperty(card, "clientHeight", { configurable: true, value: px });
+const ROWS = { grid_options: { columns: 6, rows: 2 } };
+const zoomOf = (card) => Number((cardrootRule(card).match(/zoom: ([0-9.]+);/) ?? [0, 1])[1]);
+
+test("D7: with rows set in a sections view the gauge also fits the slot's height", async () => {
+  const ro = installResizeObserver();
+  try {
+    // 220px gauge in a 120px slot (2 rows), plenty of width
+    const card = await makeCard({ ...ROWS });
+    card.layout = "grid";
+    assert.equal(card.layout, "grid");
+    setWidth(card, 400);
+    setHeight(card, 120);
+    ro.observers.at(-1).fire();
+    await card.updateComplete;
+    assert.ok(Math.abs(zoomOf(card) - 120 / 220) < 0.001, `zoom ${zoomOf(card)}`);
+
+    // A taller slot than the gauge: never zoomed up
+    setHeight(card, 600);
+    ro.observers.at(-1).fire();
+    await card.updateComplete;
+    assert.doesNotMatch(cardrootRule(card), /zoom/);
+
+    // Width still wins when it is the tighter fit
+    setWidth(card, 55);
+    setHeight(card, 120);
+    ro.observers.at(-1).fire();
+    await card.updateComplete;
+    assert.ok(Math.abs(zoomOf(card) - 55 / 220) < 0.001);
+    card.remove();
+  } finally {
+    ro.uninstall();
+  }
+});
+
+test("D7: the name line below the gauge comes off the room first; a tiny slot keeps a tiny gauge", async () => {
+  const ro = installResizeObserver();
+  try {
+    const card = await makeCard({ ...ROWS, name: "CPU" });
+    card.layout = "grid";
+    card.shadowRoot.querySelector(".name").getBoundingClientRect = () => ({ height: 20 });
+    setWidth(card, 400);
+    setHeight(card, 120);
+    ro.observers.at(-1).fire();
+    await card.updateComplete;
+    assert.ok(Math.abs(zoomOf(card) - 100 / 220) < 0.001, `zoom ${zoomOf(card)}`);
+
+    setHeight(card, 10);
+    ro.observers.at(-1).fire();
+    await card.updateComplete;
+    assert.equal(zoomOf(card), 0.1);
+    card.remove();
+  } finally {
+    ro.uninstall();
+  }
+});
+
+test("D7: height is ignored without set rows, outside a sections view, before layout, or with no gauge height", async () => {
+  const ro = installResizeObserver();
+  const fitted = async (config, layout, height = 120) => {
+    const card = await makeCard(config);
+    card.layout = layout;
+    setWidth(card, 400);
+    setHeight(card, height);
+    ro.observers.at(-1).fire();
+    await card.updateComplete;
+    const zoomed = /zoom/.test(cardrootRule(card));
+    card.remove();
+    return zoomed;
+  };
+  try {
+    assert.equal(await fitted({}, "grid"), false, "automatic height: the slot follows the gauge");
+    assert.equal(await fitted({ grid_options: { rows: "auto" } }, "grid"), false);
+    assert.equal(await fitted({ grid_options: { rows: 0 } }, "grid"), false);
+    assert.equal(await fitted({ ...ROWS }, undefined), false, "masonry ignores grid_options");
+    assert.equal(await fitted({ ...ROWS }, "grid", 0), false, "not laid out yet");
+    assert.equal(await fitted({ ...ROWS, gauge: { type: "radial-gauge", width: 220 } }, "grid"), false, "no height to fit");
+    // HA before 2024.11 wrote layout_options.grid_rows; HA still honours it
+    assert.equal(await fitted({ layout_options: { grid_rows: 2 } }, "grid"), true);
+  } finally {
+    ro.uninstall();
+  }
+});
+
+test("D7: HA setting the layout refits a connected card, and is ignored before it connects", async () => {
+  const ro = installResizeObserver();
+  try {
+    const card = await makeCard({ ...ROWS });
+    setWidth(card, 400);
+    setHeight(card, 110);
+    card.layout = "grid";
+    await card.updateComplete;
+    assert.ok(Math.abs(zoomOf(card) - 0.5) < 0.001, "no resize needed: the setter fits");
+
+    const loose = document.createElement("canvas-gauge-card");
+    assert.doesNotThrow(() => { loose.layout = "grid"; });
+    assert.equal(loose.layout, "grid");
+    card.remove();
+  } finally {
+    ro.uninstall();
+  }
+});
