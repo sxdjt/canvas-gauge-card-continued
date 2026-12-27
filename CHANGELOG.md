@@ -9,6 +9,10 @@ and this project uses calendar versioning (`YYYY.M.D`) from 2026.7.6 on. Earlier
 
 ## [Unreleased]
 
+### Fixed
+
+- A gauge left open could draw a displaced square in its top left quarter and freeze at an old value, until the page was reloaded (#6; after about 500 updates in Firefox on Linux, about 9 minutes with a sensor that updates every second). canvas-gauges leaves canvas states saved on every draw: 2 per update on a radial gauge, 6 on a linear or plate-mode (`animationTarget: plate`) gauge. A browser that caps the number of saved states loses the gauge's centre once the cap is reached. Chrome and Firefox on macOS keep them all, so there the gauge used more memory with every update (about 0.5 KB per state in Chrome, so about 80 MB a day for a radial gauge updating every second, and about 250 MB for a linear one). The card now clears these states after each draw, and the gauge looks the same as before.
+
 ## [2026.11.30] - 2026-11-30
 
 ### Fixed

@@ -110,6 +110,55 @@ function defaultMajorTicks(min: number, max: number): number[] | undefined {
 // gauge (shorter than its name line) still shows a small gauge rather than none at all
 const MIN_FIT_SCALE = 0.1;
 
+// canvas-gauges 2.1.7 leaves canvas states on the context's save stack on every draw
+// (#6): 1 per draw on a radial gauge, 3 on a linear or plate-mode one. Browsers keep them
+// all, about 0.5 KB each in Chrome, until the page is reloaded; a canvas backend with a
+// stack limit loses the centre origin once it is reached, and the gauge draws a displaced
+// square and freezes. The leftovers cannot simply be popped after each draw: a plate-mode
+// draw restores once more than it saves, popping a state the previous draw left behind,
+// and without one it pops a rotated mid-draw state. So each draw gets a spare state to
+// pop, and afterwards the stack goes back to init()'s single base state: every draw starts
+// as the first draw after a page load does. draw() is never re-entered (the card listens
+// to no gauge events), and the draws restore at most once below where they start.
+function balanceCanvasState(gauge: any): void {
+  const draw = gauge.draw.bind(gauge);
+  gauge.draw = () => {
+    const context = gauge.canvas.context;
+    const { save, restore } = context;
+    let depth = 0;
+    save.call(context); // the spare state
+    context.save = () => {
+      depth++;
+      save.call(context);
+    };
+    context.restore = () => {
+      depth--;
+      restore.call(context);
+    };
+    try {
+      return draw();
+    } finally {
+      delete context.save;
+      delete context.restore;
+      // Pop to an empty stack (restore() on an empty stack does nothing), leaving init()'s
+      // base state current, then save it again for the next draw
+      for (let i = Math.max(depth, -1) + 2; i > 0; i--) {
+        restore.call(context);
+      }
+      save.call(context);
+    }
+  };
+  // The constructor bound the unwrapped draw for redraws (gauge.update(), resize, a change
+  // of device pixel ratio); init() resets the stack before each one
+  gauge.canvas.onRedraw = gauge.draw;
+  // commit() scales and saves the off-screen copy of the static parts on every draw at a
+  // device pixel ratio other than 1, after the copy is drawn; the copy is drawn once per
+  // init(), so this has no visible effect (pixel-identical in Chrome and Firefox at 2x)
+  gauge.canvas.commit = function () {
+    return this;
+  };
+}
+
 @customElement("canvas-gauge-card")
 export class CanvasGaugeCard extends LitElement {
   public static getConfigElement(): HTMLElement {
@@ -307,6 +356,7 @@ export class CanvasGaugeCard extends LitElement {
         // render() shows a warning for any other type, so this is "radial-gauge"
         gauge = new Gauge.RadialGauge(options);
       }
+      balanceCanvasState(gauge);
       this._gauge = gauge;
       this._gaugeCanvas = this._canvasElement;
     }
