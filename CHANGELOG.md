@@ -9,6 +9,10 @@ and this project uses calendar versioning (`YYYY.M.D`) from 2026.7.6 on. Earlier
 
 ## [Unreleased]
 
+## [2026.12.27] - 2026-12-27
+
+Stable release of 2026.12.27-beta.1 (details below), confirmed by the #6 reporter. Build tooling updated (rollup 5); the card file is byte-identical to the beta.
+
 ## [2026.12.27-beta.1] - 2026-12-27 (pre-release)
 
 ### Fixed
